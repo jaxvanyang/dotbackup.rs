@@ -17,6 +17,16 @@ use std::{
 	path::{Path, PathBuf},
 };
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Shell {
+	#[default]
+	Sh,
+	Bash,
+	Cmd,
+	Pwsh,
+}
+
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_false(value: &bool) -> bool {
 	!value
@@ -35,6 +45,10 @@ pub struct Config {
 	#[serde(default)]
 	#[serde(skip_serializing_if = "is_false")]
 	pub verbose: bool,
+
+	#[serde(default)]
+	#[serde(skip_serializing_if = "is_default_shell")]
+	pub shell: Shell,
 
 	/// dotfile root directory, default is the home directory
 	#[serde(default)]
@@ -78,6 +92,11 @@ pub struct Config {
 	#[serde(default)]
 	#[serde(skip_serializing_if = "Vec::is_empty")]
 	pub post_setup: Vec<String>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_default_shell(shell: &Shell) -> bool {
+	*shell == Shell::default()
 }
 
 impl Config {
@@ -150,7 +169,7 @@ impl Config {
 		let backup_dir = &self.get_backup_dir();
 		let selected_apps = self.get_selected_apps();
 
-		run_hooks(&self.pre_backup, backup_dir, "pre-backup hooks")?;
+		run_hooks(&self.pre_backup, backup_dir, "pre-backup hooks", self.shell)?;
 
 		for name in &selected_apps {
 			if !self.apps.contains_key(name) {
@@ -163,6 +182,7 @@ impl Config {
 				&app.pre_backup,
 				backup_dir,
 				&format!("pre-backup hooks for {highlight_name}"),
+				app.shell.unwrap_or(self.shell),
 			)?;
 
 			self.apps[name].backup(name, self)?;
@@ -171,17 +191,23 @@ impl Config {
 				&app.post_backup,
 				backup_dir,
 				&format!("post-backup hooks for {highlight_name}"),
+				app.shell.unwrap_or(self.shell),
 			)?;
 		}
 
-		run_hooks(&self.post_backup, backup_dir, "post-backup hooks")
+		run_hooks(
+			&self.post_backup,
+			backup_dir,
+			"post-backup hooks",
+			self.shell,
+		)
 	}
 
 	pub fn setup(&self) -> Result<()> {
 		let backup_dir = &self.get_backup_dir();
 		let selected_apps = self.get_selected_apps();
 
-		run_hooks(&self.pre_setup, backup_dir, "pre-setup hooks")?;
+		run_hooks(&self.pre_setup, backup_dir, "pre-setup hooks", self.shell)?;
 
 		for name in &selected_apps {
 			if !self.apps.contains_key(name) {
@@ -194,6 +220,7 @@ impl Config {
 				&app.pre_setup,
 				backup_dir,
 				&format!("pre-setup hooks for {highlight_name}"),
+				app.shell.unwrap_or(self.shell),
 			)?;
 
 			self.apps[name].setup(name, self)?;
@@ -202,10 +229,11 @@ impl Config {
 				&app.post_setup,
 				backup_dir,
 				&format!("post-setup hooks for {highlight_name}"),
+				app.shell.unwrap_or(self.shell),
 			)?;
 		}
 
-		run_hooks(&self.post_setup, backup_dir, "post-setup hooks")
+		run_hooks(&self.post_setup, backup_dir, "post-setup hooks", self.shell)
 	}
 
 	pub fn apply_file(&mut self, path: &Path) -> Result<()> {
