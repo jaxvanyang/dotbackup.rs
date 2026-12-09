@@ -57,9 +57,8 @@ pub fn copy_dir_all(
 }
 
 pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
-	let shell_name = shell_name(shell);
 	if !cfg!(target_os = "windows") && matches!(shell, Shell::Cmd | Shell::Pwsh) {
-		warn!("shell {shell_name} is not native to this system");
+		warn!("shell {shell} is not native to this system");
 	}
 
 	let mut command = hook_command(shell, script);
@@ -70,7 +69,7 @@ pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 	}
 	let mut process = command
 		.spawn()
-		.map_err(|e| sys_error!("failed to spawn {shell_name}: {e}"))?;
+		.map_err(|e| sys_error!("failed to spawn {shell}: {e}"))?;
 
 	if shell != Shell::Cmd {
 		let script = match shell {
@@ -81,9 +80,9 @@ pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 		process
 			.stdin
 			.take()
-			.ok_or(sys_error!("failed to open stdin of {shell_name}"))?
+			.ok_or(sys_error!("failed to open stdin of {shell}"))?
 			.write_all(script.as_bytes())
-			.map_err(|e| sys_error!("failed to write stdin of {shell_name}: {e}"))?;
+			.map_err(|e| sys_error!("failed to write stdin of {shell}: {e}"))?;
 	}
 
 	let status = process.wait().map_err(|e| sys_error!("{e}"))?;
@@ -92,19 +91,14 @@ pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 		Ok(())
 	} else {
 		Err(sys_error!(
-			"{shell_name} returned non-zero: {}",
+			"{shell} returned non-zero: {}",
 			status.code().unwrap_or(-1)
 		))
 	}
 }
 
 fn hook_command(shell: Shell, script: &str) -> Command {
-	let mut command = match shell {
-		Shell::Sh => Command::new("sh"),
-		Shell::Bash => Command::new("bash"),
-		Shell::Cmd => Command::new("cmd"),
-		Shell::Pwsh => Command::new("pwsh"),
-	};
+	let mut command = Command::new(shell.to_string());
 	match shell {
 		Shell::Sh | Shell::Bash => {
 			command.arg("-s");
@@ -118,15 +112,6 @@ fn hook_command(shell: Shell, script: &str) -> Command {
 	}
 
 	command
-}
-
-fn shell_name(shell: Shell) -> &'static str {
-	match shell {
-		Shell::Sh => "sh",
-		Shell::Bash => "bash",
-		Shell::Cmd => "cmd",
-		Shell::Pwsh => "pwsh",
-	}
 }
 
 pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str, shell: Shell) -> Result<()> {

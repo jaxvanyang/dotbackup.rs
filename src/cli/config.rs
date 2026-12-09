@@ -27,6 +27,17 @@ pub enum Shell {
 	Pwsh,
 }
 
+impl std::fmt::Display for Shell {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str(match self {
+			Self::Sh => "sh",
+			Self::Bash => "bash",
+			Self::Cmd => "cmd",
+			Self::Pwsh => "pwsh",
+		})
+	}
+}
+
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_false(value: &bool) -> bool {
 	!value
@@ -47,7 +58,6 @@ pub struct Config {
 	pub verbose: bool,
 
 	#[serde(default)]
-	#[serde(skip_serializing_if = "is_default_shell")]
 	pub shell: Shell,
 
 	/// dotfile root directory, default is the home directory
@@ -92,11 +102,6 @@ pub struct Config {
 	#[serde(default)]
 	#[serde(skip_serializing_if = "Vec::is_empty")]
 	pub post_setup: Vec<String>,
-}
-
-#[allow(clippy::trivially_copy_pass_by_ref)]
-fn is_default_shell(shell: &Shell) -> bool {
-	*shell == Shell::default()
 }
 
 impl Config {
