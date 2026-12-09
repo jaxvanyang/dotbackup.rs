@@ -141,7 +141,7 @@ pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str, shell: Shell) 
 
 #[cfg(test)]
 mod tests {
-	use super::{hook_command, Shell};
+	use super::{Shell, hook_command};
 
 	#[test]
 	fn test_hook_commands_for_all_shells() {

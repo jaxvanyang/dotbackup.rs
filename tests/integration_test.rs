@@ -114,10 +114,7 @@ fn test_non_windows_hook_shells_are_attempted() {
 		)
 		.unwrap();
 		let result = config.backup();
-		assert!(
-			result.is_ok()
-				|| result.is_err_and(|error| error.r#type == error::Type::System)
-		);
+		assert!(result.is_ok() || result.is_err_and(|error| error.r#type == error::Type::System));
 	}
 }
 
