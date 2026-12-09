@@ -107,16 +107,16 @@ apps:
 
 #[test]
 #[cfg(not(windows))]
-fn test_windows_only_hook_shells() {
+fn test_non_windows_hook_shells_are_attempted() {
 	for shell in ["cmd", "pwsh"] {
 		let config = Config::try_from(
 			format!("backup_dir: test/backup\nshell: {shell}\npre_backup: ['exit 0']").as_str(),
 		)
 		.unwrap();
+		let result = config.backup();
 		assert!(
-			config
-				.backup()
-				.is_err_and(|error| error.r#type == error::Type::Config)
+			result.is_ok()
+				|| result.is_err_and(|error| error.r#type == error::Type::System)
 		);
 	}
 }

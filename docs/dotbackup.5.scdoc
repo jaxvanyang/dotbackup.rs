@@ -30,7 +30,8 @@ _clean_
 
 _shell_
 	A string. The shell to execute hooks with: `sh` (the default), `bash`, `cmd`,
-	or `pwsh`. `cmd` and `pwsh` are only supported on Windows.
+	or `pwsh`. On non-Windows systems, using `cmd` or `pwsh` prints a warning;
+	the selected shell must be installed and available on `PATH`.
 
 _ignore_
 	A list of glob strings. The global ignored file patterns. Files that matches

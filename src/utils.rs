@@ -4,7 +4,7 @@ pub mod expandhome;
 
 pub use expandhome::*;
 
-use crate::{cli::config::Shell, config_error, error::Result, sys_error};
+use crate::{cli::config::Shell, error::Result, sys_error};
 use glob::Pattern;
 use std::{
 	fs,
@@ -59,28 +59,10 @@ pub fn copy_dir_all(
 pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 	let shell_name = shell_name(shell);
 	if !cfg!(target_os = "windows") && matches!(shell, Shell::Cmd | Shell::Pwsh) {
-		return Err(config_error!(
-			"shell {shell_name} is only supported on Windows"
-		));
+		warn!("shell {shell_name} is not native to this system");
 	}
 
-	let mut command = match shell {
-		Shell::Sh => Command::new("sh"),
-		Shell::Bash => Command::new("bash"),
-		Shell::Cmd => Command::new("cmd"),
-		Shell::Pwsh => Command::new("pwsh"),
-	};
-	match shell {
-		Shell::Sh | Shell::Bash => {
-			command.arg("-s");
-		}
-		Shell::Cmd => {
-			command.args(["/D", "/C"]).arg(script);
-		}
-		Shell::Pwsh => {
-			command.args(["-NoProfile", "-NonInteractive", "-Command", "-"]);
-		}
-	}
+	let mut command = hook_command(shell, script);
 
 	command.env("BACKUP_DIR", backup_dir);
 	if shell != Shell::Cmd {
@@ -116,6 +98,28 @@ pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 	}
 }
 
+fn hook_command(shell: Shell, script: &str) -> Command {
+	let mut command = match shell {
+		Shell::Sh => Command::new("sh"),
+		Shell::Bash => Command::new("bash"),
+		Shell::Cmd => Command::new("cmd"),
+		Shell::Pwsh => Command::new("pwsh"),
+	};
+	match shell {
+		Shell::Sh | Shell::Bash => {
+			command.arg("-s");
+		}
+		Shell::Cmd => {
+			command.args(["/D", "/C"]).arg(script);
+		}
+		Shell::Pwsh => {
+			command.args(["-NoProfile", "-NonInteractive", "-Command", "-"]);
+		}
+	}
+
+	command
+}
+
 fn shell_name(shell: Shell) -> &'static str {
 	match shell {
 		Shell::Sh => "sh",
@@ -133,4 +137,40 @@ pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str, shell: Shell) 
 	}
 
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::{hook_command, Shell};
+
+	#[test]
+	fn test_hook_commands_for_all_shells() {
+		let cases = [
+			(Shell::Sh, "sh", vec!["-s"]),
+			(Shell::Bash, "bash", vec!["-s"]),
+			(Shell::Cmd, "cmd", vec!["/D", "/C", "echo test"]),
+			(
+				Shell::Pwsh,
+				"pwsh",
+				vec!["-NoProfile", "-NonInteractive", "-Command", "-"],
+			),
+		];
+
+		for (shell, program, expected_args) in cases {
+			let script = if shell == Shell::Cmd {
+				"echo test"
+			} else {
+				"ignored"
+			};
+			let command = hook_command(shell, script);
+			assert_eq!(command.get_program(), program);
+			assert_eq!(
+				command
+					.get_args()
+					.map(|arg| arg.to_str().unwrap())
+					.collect::<Vec<_>>(),
+				expected_args
+			);
+		}
+	}
 }
