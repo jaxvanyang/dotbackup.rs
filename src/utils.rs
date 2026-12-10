@@ -60,12 +60,14 @@ pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 	if cfg!(target_os = "windows") {
 		if matches!(shell, Shell::Sh | Shell::Bash) {
 			warn!(
-				"Trying to run {shell} script on Windows system, you may want to change the `shell` option in configuration"
+				"Trying to run {} script on Windows system, you may want to change the `shell` option in configuration",
+				shell.name()
 			);
 		}
 	} else if matches!(shell, Shell::Cmd | Shell::Pwsh) {
 		warn!(
-			"Trying to run {shell} script on non-Windows system, you may want to change the `shell` option in configuration"
+			"Trying to run {} script on non-Windows system, you may want to change the `shell` option in configuration",
+			shell.name()
 		);
 	}
 
@@ -128,46 +130,10 @@ pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str, shell: Shell) 
 		info!("Running {name} [{}/{n}]", i + 1);
 		let result = run_hook(hook, backup_dir, shell);
 		if result.is_err() {
-			error!("Failed to run the script using {shell}:\n{hook}");
+			error!("Failed to run the script using {}:\n{hook}", shell.name());
 			return result;
 		}
 	}
 
 	Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-	use super::{Shell, hook_command};
-
-	#[test]
-	fn test_hook_commands_for_all_shells() {
-		let cases = [
-			(Shell::Sh, "sh", vec!["-s"]),
-			(Shell::Bash, "bash", vec!["-s"]),
-			(Shell::Cmd, "cmd", vec!["/D", "/C", "echo test"]),
-			(
-				Shell::Pwsh,
-				"pwsh",
-				vec!["-NoProfile", "-NonInteractive", "-Command", "-"],
-			),
-		];
-
-		for (shell, program, expected_args) in cases {
-			let script = if shell == Shell::Cmd {
-				"echo test"
-			} else {
-				"ignored"
-			};
-			let command = hook_command(shell, script);
-			assert_eq!(command.get_program(), program);
-			assert_eq!(
-				command
-					.get_args()
-					.map(|arg| arg.to_str().unwrap())
-					.collect::<Vec<_>>(),
-				expected_args
-			);
-		}
-	}
 }

@@ -27,6 +27,17 @@ pub enum Shell {
 	Pwsh,
 }
 
+impl Shell {
+	pub fn name(&self) -> &'static str {
+		match self {
+			Self::Sh => "sh",
+			Self::Bash => "Bash",
+			Self::Cmd => "CMD",
+			Self::Pwsh => "PowerShell",
+		}
+	}
+}
+
 impl std::fmt::Display for Shell {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		f.write_str(match self {
