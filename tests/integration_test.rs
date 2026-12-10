@@ -106,19 +106,6 @@ apps:
 }
 
 #[test]
-#[cfg(not(windows))]
-fn test_non_windows_hook_shells_are_attempted() {
-	for shell in ["cmd", "pwsh"] {
-		let config = Config::try_from(
-			format!("backup_dir: test/backup\nshell: {shell}\npre_backup: ['exit 0']").as_str(),
-		)
-		.unwrap();
-		let result = config.backup();
-		assert!(result.is_ok() || result.is_err_and(|error| error.r#type == error::Type::System));
-	}
-}
-
-#[test]
 #[serial]
 fn test_ignore() {
 	let config = Config::try_from(include_str!("configs/ignore.yml")).unwrap();
@@ -341,4 +328,22 @@ fn test_fail_exit() {
 			.is_err_and(|e| e.r#type == error::Type::System)
 	);
 	assert!(!Path::new("test/backup/.config/app.txt").is_file());
+}
+
+#[test]
+fn test_shells() {
+	let shells = if cfg!(target_os = "windows") {
+		// not testing bash for Windows because it is likely to be installed by WSL
+		vec!["sh", "cmd", "pwsh"]
+	} else {
+		vec!["sh", "bash"]
+	};
+	for shell in shells {
+		let config = Config::try_from(
+			format!("backup_dir: test/backup\nshell: {shell}\npre_backup: ['echo hello']").as_str(),
+		)
+		.unwrap();
+		let result = config.backup();
+		assert!(result.is_ok());
+	}
 }

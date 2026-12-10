@@ -57,8 +57,16 @@ pub fn copy_dir_all(
 }
 
 pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
-	if !cfg!(target_os = "windows") && matches!(shell, Shell::Cmd | Shell::Pwsh) {
-		warn!("shell {shell} is not native to this system");
+	if cfg!(target_os = "windows") {
+		if matches!(shell, Shell::Sh | Shell::Bash) {
+			warn!(
+				"Trying to run {shell} script on Windows system, you may want to change the `shell` option in configuration"
+			);
+		}
+	} else if matches!(shell, Shell::Cmd | Shell::Pwsh) {
+		warn!(
+			"Trying to run {shell} script on non-Windows system, you may want to change the `shell` option in configuration"
+		);
 	}
 
 	let mut command = hook_command(shell, script);
@@ -118,7 +126,11 @@ pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str, shell: Shell) 
 	let n = hooks.len();
 	for (i, hook) in hooks.iter().enumerate() {
 		info!("Running {name} [{}/{n}]", i + 1);
-		run_hook(hook, backup_dir, shell)?;
+		let result = run_hook(hook, backup_dir, shell);
+		if result.is_err() {
+			error!("Failed to run the script using {shell}:\n{hook}");
+			return result;
+		}
 	}
 
 	Ok(())
