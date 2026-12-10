@@ -69,7 +69,7 @@ jobs:
         run: cargo fmt --check
       - name: Spell check
         if: matrix.os == 'ubuntu-latest'
-        uses: crate-ci/typos@v1
+        uses: crate-ci/typos@main
 
   release:
     runs-on: ubuntu-latest
