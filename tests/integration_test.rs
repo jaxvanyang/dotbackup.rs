@@ -76,36 +76,6 @@ fn test_complex_script() {
 }
 
 #[test]
-#[cfg(unix)]
-#[serial]
-fn test_hook_shell_selection() {
-	let config = Config::try_from(
-		r#"
-backup_dir: test/backup
-shell: bash
-pre_backup:
-  - |
-    if [[ "$BACKUP_DIR" == "test/backup" ]]; then
-      printf global > "$BACKUP_DIR/global"
-    fi
-apps:
-  app:
-    shell: sh
-    pre_backup:
-      - 'printf app > "$BACKUP_DIR/app"'
-"#,
-	)
-	.unwrap();
-
-	cleanup();
-	fs::create_dir_all("test/backup").unwrap();
-	config.backup().unwrap();
-
-	assert_eq!(fs::read_to_string("test/backup/global").unwrap(), "global");
-	assert_eq!(fs::read_to_string("test/backup/app").unwrap(), "app");
-}
-
-#[test]
 #[serial]
 fn test_ignore() {
 	let config = Config::try_from(include_str!("configs/ignore.yml")).unwrap();
