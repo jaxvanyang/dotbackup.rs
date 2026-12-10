@@ -4,13 +4,12 @@ pub mod expandhome;
 
 pub use expandhome::*;
 
-use crate::{error::Result, sys_error};
+use crate::{cli::config::Shell, error::Result, sys_error};
 use glob::Pattern;
 use std::{
-	fs,
-	io::{self, Write},
+	fs, io,
 	path::{Path, PathBuf},
-	process::{Command, Stdio},
+	process::Command,
 };
 
 #[allow(clippy::missing_panics_doc)]
@@ -56,41 +55,64 @@ pub fn copy_dir_all(
 	Ok(())
 }
 
-pub fn run_hook(script: &str, backup_dir: &Path) -> Result<()> {
-	// TODO: Windows implementation
-	let script = format!("set -ex\n{script}");
-	let mut sh = Command::new("sh")
-		.arg("-s")
+pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
+	if cfg!(target_os = "windows") {
+		if matches!(shell, Shell::Sh | Shell::Bash) {
+			warn!(
+				"Trying to run {} script on Windows system, you may want to change the `shell` option in configuration",
+				shell.name()
+			);
+		}
+	} else if matches!(shell, Shell::Cmd | Shell::Pwsh) {
+		warn!(
+			"Trying to run {} script on non-Windows system, you may want to change the `shell` option in configuration",
+			shell.name()
+		);
+	}
+
+	let status = hook_command(shell, script)
 		.env("BACKUP_DIR", backup_dir)
-		.stdin(Stdio::piped())
 		.spawn()
-		.map_err(|e| sys_error!("failed to spawn sh: {e}"))?;
-
-	sh.stdin
-		.take()
-		.ok_or(sys_error!("failed to open stdin of sh"))?
-		.write_all(script.as_bytes())
-		.map_err(|e| sys_error!("failed to write stdin of sh: {e}"))?;
-
-	let status = sh.wait().map_err(|e| sys_error!("{e}"))?;
+		.map_err(|e| sys_error!("failed to spawn {shell}: {e}"))?
+		.wait()
+		.map_err(|e| sys_error!("failed to wait for {shell}: {e}"))?;
 
 	if status.success() {
 		Ok(())
 	} else {
-		unsafe {
-			Err(sys_error!(
-				"sh returned non-zero: {}",
-				status.code().unwrap_unchecked()
-			))
-		}
+		Err(sys_error!(
+			"{shell} returned non-zero: {}",
+			status.code().unwrap_or(-1)
+		))
 	}
 }
 
-pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str) -> Result<()> {
+fn hook_command(shell: Shell, script: &str) -> Command {
+	let mut command = Command::new(shell.to_string());
+	match shell {
+		Shell::Sh | Shell::Bash => {
+			command.args(["-c", format!("set -ex\n{script}").as_str()]);
+		}
+		Shell::Cmd => {
+			command.args(["/D", "/C", script]);
+		}
+		Shell::Pwsh => {
+			command.args(["-NoProfile", "-NonInteractive", "-Command", script]);
+		}
+	}
+
+	command
+}
+
+pub fn run_hooks(hooks: &[String], backup_dir: &Path, name: &str, shell: Shell) -> Result<()> {
 	let n = hooks.len();
 	for (i, hook) in hooks.iter().enumerate() {
 		info!("Running {name} [{}/{n}]", i + 1);
-		run_hook(hook, backup_dir)?;
+		let result = run_hook(hook, backup_dir, shell);
+		if result.is_err() {
+			error!("Failed to run the script using {}:\n{hook}", shell.name());
+			return result;
+		}
 	}
 
 	Ok(())

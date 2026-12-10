@@ -28,6 +28,10 @@ _clean_
 	A boolean. Whether to delete files in destination path before backup and
 	setup. The default is `false`. Option *--clean* override this configuration.
 
+_shell_
+	A string. The shell to execute hooks with: `sh` (the default), `bash`, `cmd`,
+	or `pwsh`. The selected shell must be installed and available on `PATH`.
+
 _ignore_
 	A list of glob strings. The global ignored file patterns. Files that matches
 	one of these patterns will be ignored. But files that are directly specified
@@ -78,6 +82,10 @@ _apps.<app>.ignore_
 	_<app>_. But files that are directly specified in _apps.<app>.files_ are not
 	ignored.
 
+_apps.<app>.shell_
+	A string. The shell to execute hooks for this application with. Overrides the
+	global _shell_ setting.
+
 _apps.<app>.<pre_backup|post_backup|pre_setup|post_setup>_
 	A list of script strings. The application level custom hooks, _<app>_ can be
 	any string. See _HOOKS_ and _EXAMPLES_ for details.
@@ -88,8 +96,8 @@ _<pre_backup|post_backup|pre_setup|post_setup>_
 
 # HOOKS
 
-Technically, hooks are just shell scripts to be executed by `sh -s`. They can be
-divide into backup hooks and setup hooks. The execution order is indicated by
+Technically, hooks are shell scripts executed by the configured shell. They are
+divided into backup hooks and setup hooks. The execution order is indicated by
 their names. For example, the execution order of backup hooks is like:
 
 ```

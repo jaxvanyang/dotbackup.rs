@@ -1,0 +1,21 @@
+dotfile_root: test
+backup_dir: test/backup
+apps:
+  sh:
+    shell: sh
+    pre_backup:
+      - echo sh > "$BACKUP_DIR/sh"
+  bash:
+    shell: bash
+    pre_backup:
+      - echo bash > "$BACKUP_DIR/bash"
+  cmd:
+    shell: cmd
+    backup_dir: test\backup
+    pre_backup:
+      - echo cmd > %BACKUP_DIR%\cmd
+  pwsh:
+    shell: pwsh
+    backup_dir: test\backup
+    pre_backup:
+      - echo pwsh > "$env:BACKUP_DIR\pwsh"

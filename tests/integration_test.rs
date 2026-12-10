@@ -5,6 +5,12 @@ use helper::*;
 use serial_test::serial;
 use std::{env, fs, path::Path};
 
+macro_rules! load_config {
+	($path:literal) => {
+		Config::try_from(include_str!(concat!("configs/", $path, ".yml"))).unwrap()
+	};
+}
+
 #[test]
 fn test_empty() {
 	let config = Config::try_from("");
@@ -20,7 +26,7 @@ fn test_minimal() {
 #[test]
 #[serial]
 fn test_basic() {
-	let config = Config::try_from(include_str!("configs/basic.yml")).unwrap();
+	let config = load_config!("basic");
 
 	cleanup();
 	write_file("test/.config/app_a/a1.txt", "a1");
@@ -71,14 +77,14 @@ fn test_basic() {
 
 #[test]
 fn test_complex_script() {
-	let config = Config::try_from(include_str!("configs/complex_script.yml")).unwrap();
+	let config = load_config!("complex_script");
 	assert!(config.backup().is_ok());
 }
 
 #[test]
 #[serial]
 fn test_ignore() {
-	let config = Config::try_from(include_str!("configs/ignore.yml")).unwrap();
+	let config = load_config!("ignore");
 
 	cleanup();
 	write_file("test/.config/app/ignore/global_ignore", "global_ignore");
@@ -120,7 +126,7 @@ fn test_ignore() {
 
 #[test]
 fn test_unknown_option() {
-	let config_a = Config::try_from(include_str!("configs/unknown_option.yml")).unwrap();
+	let config_a = load_config!("unknown_option");
 	let config_b = Config::try_from("backup_dir: test").unwrap();
 	assert_eq!(config_a, config_b);
 }
@@ -128,7 +134,7 @@ fn test_unknown_option() {
 #[test]
 #[serial]
 fn test_os_files() {
-	let config = Config::try_from(include_str!("configs/os_files.yml")).unwrap();
+	let config = load_config!("os_files");
 
 	cleanup();
 	write_file("test/.config/app/all.txt", "all");
@@ -203,7 +209,7 @@ fn test_os_files() {
 #[test]
 #[serial]
 fn test_global_backup_dir() {
-	let config = Config::try_from(include_str!("configs/global_backup_dir.yml")).unwrap();
+	let config = load_config!("global_backup_dir");
 
 	cleanup();
 	write_file("test/.config/app.txt", "app");
@@ -230,7 +236,7 @@ fn test_global_backup_dir() {
 #[test]
 #[serial]
 fn test_app_backup_dir() {
-	let config = Config::try_from(include_str!("configs/app_backup_dir.yml")).unwrap();
+	let config = load_config!("app_backup_dir");
 
 	cleanup();
 	write_file("test/.config/app_a.txt", "a");
@@ -269,7 +275,7 @@ fn test_expandhome() {
 	let home = env::current_dir().unwrap().join("test");
 	set_home(&home);
 
-	let config = Config::try_from(include_str!("configs/expandhome.yml")).unwrap();
+	let config = load_config!("expandhome");
 	assert_eq!(config.get_dotfile_root(), home);
 
 	cleanup();
@@ -288,7 +294,7 @@ fn test_expandhome() {
 #[test]
 #[serial]
 fn test_fail_exit() {
-	let config = Config::try_from(include_str!("configs/fail_exit.yml")).unwrap();
+	let config = load_config!("fail_exit");
 
 	cleanup();
 	write_file("test/.config/app.txt", "app");
@@ -298,4 +304,46 @@ fn test_fail_exit() {
 			.is_err_and(|e| e.r#type == error::Type::System)
 	);
 	assert!(!Path::new("test/backup/.config/app.txt").is_file());
+}
+
+#[test]
+fn test_shells() {
+	let shells = if cfg!(target_os = "windows") {
+		// not testing bash for Windows because it is likely to be installed by WSL
+		vec!["sh", "cmd", "pwsh"]
+	} else {
+		vec!["sh", "bash"]
+	};
+	for shell in shells {
+		let config = Config::try_from(
+			format!("backup_dir: test/backup\nshell: {shell}\npre_backup: ['echo hello']").as_str(),
+		)
+		.unwrap();
+		assert!(config.backup().is_ok());
+	}
+}
+
+#[test]
+#[serial]
+fn test_backup_dir_env() {
+	cleanup();
+	fs::create_dir_all("test/backup").unwrap();
+
+	let shells = if cfg!(target_os = "windows") {
+		vec!["sh", "cmd", "pwsh"]
+	} else {
+		vec!["sh", "bash"]
+	};
+	let mut config = load_config!("backup_dir_env");
+	config.selected_apps = shells.iter().map(|s| s.to_string()).collect();
+	assert!(config.backup().is_ok());
+
+	for shell in shells {
+		assert_eq!(
+			fs::read_to_string(format!("test/backup/{shell}"))
+				.unwrap()
+				.trim(),
+			shell
+		);
+	}
 }

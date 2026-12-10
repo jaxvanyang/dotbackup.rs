@@ -1,4 +1,4 @@
-use super::Config;
+use super::{Config, Shell};
 use crate::{
 	arg_error,
 	colors::{GREEN, RESET},
@@ -16,6 +16,10 @@ use std::{
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct App {
+	#[serde(default)]
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub shell: Option<Shell>,
+
 	#[serde(default)]
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub backup_dir: Option<PathBuf>,
