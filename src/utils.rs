@@ -7,10 +7,9 @@ pub use expandhome::*;
 use crate::{cli::config::Shell, error::Result, sys_error};
 use glob::Pattern;
 use std::{
-	fs,
-	io::{self, Write},
+	fs, io,
 	path::{Path, PathBuf},
-	process::{Command, Stdio},
+	process::Command,
 };
 
 #[allow(clippy::missing_panics_doc)]
@@ -71,31 +70,12 @@ pub fn run_hook(script: &str, backup_dir: &Path, shell: Shell) -> Result<()> {
 		);
 	}
 
-	let mut command = hook_command(shell, script);
-
-	command.env("BACKUP_DIR", backup_dir);
-	if shell != Shell::Cmd {
-		command.stdin(Stdio::piped());
-	}
-	let mut process = command
+	let status = hook_command(shell, script)
+		.env("BACKUP_DIR", backup_dir)
 		.spawn()
-		.map_err(|e| sys_error!("failed to spawn {shell}: {e}"))?;
-
-	if shell != Shell::Cmd {
-		let script = match shell {
-			Shell::Sh | Shell::Bash => format!("set -ex\n{script}"),
-			Shell::Pwsh => format!("$ErrorActionPreference = 'Stop'\n{script}"),
-			Shell::Cmd => unreachable!(),
-		};
-		process
-			.stdin
-			.take()
-			.ok_or(sys_error!("failed to open stdin of {shell}"))?
-			.write_all(script.as_bytes())
-			.map_err(|e| sys_error!("failed to write stdin of {shell}: {e}"))?;
-	}
-
-	let status = process.wait().map_err(|e| sys_error!("{e}"))?;
+		.map_err(|e| sys_error!("failed to spawn {shell}: {e}"))?
+		.wait()
+		.map_err(|e| sys_error!("failed to wait for {shell}: {e}"))?;
 
 	if status.success() {
 		Ok(())
@@ -111,13 +91,13 @@ fn hook_command(shell: Shell, script: &str) -> Command {
 	let mut command = Command::new(shell.to_string());
 	match shell {
 		Shell::Sh | Shell::Bash => {
-			command.arg("-s");
+			command.args(["-c", format!("set -ex\n{script}").as_str()]);
 		}
 		Shell::Cmd => {
-			command.args(["/D", "/C"]).arg(script);
+			command.args(["/D", "/C", script]);
 		}
 		Shell::Pwsh => {
-			command.args(["-NoProfile", "-NonInteractive", "-Command", "-"]);
+			command.args(["-NoProfile", "-NonInteractive", "-Command", script]);
 		}
 	}
 

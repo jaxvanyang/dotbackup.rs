@@ -28,6 +28,7 @@ pub enum Shell {
 }
 
 impl Shell {
+	#[must_use]
 	pub fn name(&self) -> &'static str {
 		match self {
 			Self::Sh => "sh",
