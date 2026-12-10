@@ -319,7 +319,31 @@ fn test_shells() {
 			format!("backup_dir: test/backup\nshell: {shell}\npre_backup: ['echo hello']").as_str(),
 		)
 		.unwrap();
-		let result = config.backup();
-		assert!(result.is_ok());
+		assert!(config.backup().is_ok());
+	}
+}
+
+#[test]
+#[serial]
+fn test_backup_dir_env() {
+	cleanup();
+	fs::create_dir_all("test/backup").unwrap();
+
+	let shells = if cfg!(target_os = "windows") {
+		vec!["sh", "cmd", "pwsh"]
+	} else {
+		vec!["sh", "bash"]
+	};
+	let mut config = load_config!("backup_dir_env");
+	config.selected_apps = shells.iter().map(|s| s.to_string()).collect();
+	assert!(config.backup().is_ok());
+
+	for shell in shells {
+		assert_eq!(
+			fs::read_to_string(format!("test/backup/{shell}"))
+				.unwrap()
+				.trim(),
+			shell
+		);
 	}
 }
